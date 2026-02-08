@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Pet Master</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500&display=swap" rel="stylesheet">
+    <style>
+        :root { --pink: #ff85a2; --light-pink: #ffe5ec; --white: #ffffff; }
+        body { font-family: 'Quicksand', sans-serif; background: var(--light-pink); text-align: center; padding: 10px; }
+        .card { background: var(--white); border-radius: 25px; padding: 20px; box-shadow: 0 8px 0 #fbb1bd; margin-bottom: 15px; }
+        
+        /* Pet & Progress */
+        #pet { font-size: 80px; animation: bounce 2s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .progress-bar { background: #eee; border-radius: 10px; height: 15px; margin: 10px 0; overflow: hidden; }
+        #progress-fill { background: var(--pink); height: 100%; width: 0%; transition: 0.5s; }
+
+        /* Timer */
+        #timer { font-size: 50px; font-family: 'Fredoka One'; color: var(--pink); }
+        button { background: var(--pink); color: white; border: none; padding: 12px 25px; border-radius: 15px; font-family: 'Fredoka One'; cursor: pointer; margin: 5px; }
+        
+        /* Mini-Game Overlay */
+        #game-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(255,133,162,0.9); z-index:100; flex-direction:column; align-items:center; justify-content:center; color:white; }
+        canvas { background: white; border-radius: 15px; cursor: crosshair; touch-action: none; }
+
+        /* Sound Buttons */
+        .sound-btn { background: #fff; color: var(--pink); border: 2px solid var(--pink); font-size: 20px; width: 50px; height: 50px; border-radius: 50%; }
+        .sound-btn.active { background: var(--pink); color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>Focus Kingdom ✨</h1>
+        <div id="pet">🐱</div>
+        <p id="status">Vibe: En attente...</p>
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <p>Stats: <span id="total-min">0</span>/30 min avant évolution</p>
+    </div>
+
+    <div class="card">
+        <div id="timer">30:00</div>
+        <button id="startBtn">START</button>
+        <button id="pauseBtn" style="display:none">PAUSE</button>
+        <button onclick="reset()">RESET</button>
+    </div>
+
+    <div class="card">
+        <h3>Calm Sounds 🎧</h3>
+        <button class="sound-btn" onclick="playSnd('rain')">🌧️</button>
+        <button class="sound-btn" onclick="playSnd('cafe')">☕</button>
+        <audio id="rain" loop src="https://www.soundjay.com/nature/rain-07.mp3"></audio>
+        <audio id="cafe" loop src="https://www.chosic.com/wp-content/uploads/2021/07/Coffee-Shop-Ambience.mp3"></audio>
+    </div>
+
+    <div id="game-overlay">
+        <h2>BRAVO ! 30 MIN ! 🎉</h2>
+        <p>Dessine ton animal pour le débloquer (5min)</p>
+        <canvas id="canvas" width="300" height="300"></canvas>
+        <br>
+        <button onclick="closeGame()" style="background:white; color:var(--pink)">J'ai fini mon chef-d'œuvre !</button>
+    </div>
+
+    <script>
+        let timeLeft = 1800; // 30 min
+        let totalSecs = localStorage.getItem('focusTotal') || 0;
+        let timer;
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let drawing = false;
+
+        function updateUI() {
+            let m = Math.floor(timeLeft / 60);
+            let s = timeLeft % 60;
+            document.getElementById('timer').innerText = `${m}:${s < 10 ? '0'+s : s}`;
+            document.getElementById('total-min').innerText = Math.floor(totalSecs / 60);
+            let percent = ( (totalSecs / 60) % 30 ) / 30 * 100;
+            document.getElementById('progress-fill').style.width = percent + "%";
+            
+            if(totalSecs >= 1800) document.getElementById('pet').innerText = "🐰";
+            if(totalSecs >= 3600) document.getElementById('pet').innerText = "🦊";
+        }
+
+        document.getElementById('startBtn').onclick = () => {
+            timer = setInterval(() => {
+                if(timeLeft <= 0) {
+                    clearInterval(timer);
+                    totalSecs = parseInt(totalSecs) + 1800;
+                    localStorage.setItem('focusTotal', totalSecs);
+                    openGame();
+                } else {
+                    timeLeft--;
+                    updateUI();
+                }
+            }, 1000);
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('pauseBtn').style.display = 'inline';
+        };
+
+        document.getElementById('pauseBtn').onclick = () => {
+            clearInterval(timer);
+            document.getElementById('startBtn').style.display = 'inline';
+            document.getElementById('pauseBtn').style.display = 'none';
+        };
+
+        function reset() { 
+            clearInterval(timer); 
+            timeLeft = 1800; 
+            updateUI(); 
+            document.getElementById('startBtn').style.display = 'inline';
+            document.getElementById('pauseBtn').style.display = 'none';
+        }
+
+        function playSnd(id) {
+            let s = document.getElementById(id);
+            if(s.paused) { s.play(); event.target.classList.add('active'); }
+            else { s.pause(); event.target.classList.remove('active'); }
+        }
+
+        // DESSIN
+        function openGame() { document.getElementById('game-overlay').style.display = 'flex'; }
+        function closeGame() { document.getElementById('game-overlay').style.display = 'none'; reset(); }
+
+        canvas.onmousedown = () => drawing = true;
+        canvas.onmouseup = () => { drawing = false; ctx.beginPath(); };
+        canvas.onmousemove = (e) => {
+            if(!drawing) return;
+            ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.strokeStyle = "#ff85a2";
+            ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke();
+        };
+        // Touch pour téléphone
+        canvas.ontouchstart = () => drawing = true;
+        canvas.ontouchend = () => { drawing = false; ctx.beginPath(); };
+        canvas.ontouchmove = (e) => {
+            if(!drawing) return;
+            let touch = e.touches[0];
+            let rect = canvas.getBoundingClientRect();
+            ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top); ctx.stroke();
+        };
+
+        updateUI();
+    </script>
+</body>
+</html>
